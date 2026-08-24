@@ -155,8 +155,8 @@ const removeTeamMember = asyncHandler(async (req, res) => {
     }
 
     const membership = await Teammembership.find({
-        team: new Schema.Types.ObjectId(teamId),
-        member: new Schema.Types.ObjectId(userId)
+        team: teamId,
+        member: userId
     })
 
     if (!membership || !membership.length) {

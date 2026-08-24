@@ -26,7 +26,7 @@ const fileFilter = (req, file, cb) => {
   }
 }
 
-export const upload = multer({
+const upload = multer({
   storage,
   fileFilter,
   limits: {
@@ -34,7 +34,7 @@ export const upload = multer({
   }
 })
 
-export const uploadCustomFormFields = async (req, res, next) => {
+const uploadCustomFormFields = async (req, res, next) => {
 
   const { eventId } = req.params
 
@@ -82,4 +82,9 @@ export const uploadCustomFormFields = async (req, res, next) => {
       }
     })
   }
+}
+
+export {
+  upload,
+  uploadCustomFormFields
 }

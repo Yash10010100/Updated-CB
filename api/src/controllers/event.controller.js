@@ -4,8 +4,6 @@ import { ApiError } from "../utils/ApiError.js";
 import { uploadOnCloudinary, deleteFromCloudinary } from "../utils/cloudinary.js";
 import mongoose, { isValidObjectId, Schema } from "mongoose";
 import { Event } from "../models/event.model.js"
-import { Form } from "../models/form.model.js"
-import { Formfield } from "../models/formfield.model.js";
 import { Participation } from "../models/participation.model.js";
 import { Team } from "../models/team.model.js";
 import { Teammembership } from "../models/teammember.model.js";
@@ -50,16 +48,10 @@ const commonEventAggregationPipeline = (eventId, user) => [
     //     }
     // },
     {
-        $addFields: {
-            user: user
-        }
-    },
-    {
         $lookup: {
             from: "participations",
             let: {
-                localField1: "$_id",
-                localField2: "$user._id"
+                localField1: "$_id"
             },
             pipeline: [
                 {
@@ -67,7 +59,7 @@ const commonEventAggregationPipeline = (eventId, user) => [
                         $expr: {
                             $and: [
                                 { $eq: ["$event", "$$localField1"] },
-                                { $eq: ["$participant", "$$localField2"] }
+                                { $eq: ["$participant", user._id] }
                             ]
                         }
                     }
@@ -97,7 +89,35 @@ const commonEventAggregationPipeline = (eventId, user) => [
                 $arrayElemAt: ["$participation.team", 0]
             }
         }
-    }
+    },
+    {
+        $lookup: {
+            from: "participations",
+            let: {
+                localField1: "$_id"
+            },
+            pipeline: [
+                {
+                    $match: {
+                        $expr: {
+                            $and: [
+                                { $eq: ["$event", "$$localField1"] },
+                                { $eq: ["$success", true] }
+                            ]
+                        }
+                    }
+                }
+            ],
+            as: "totalParticipations"
+        }
+    },
+    {
+        $addFields: {
+            "totalParticipations": {
+                $size: "$totalParticipations"
+            }
+        }
+    },
     // {
     //     $lookup: {
     //         from: "teammemberships",
@@ -169,8 +189,40 @@ const commonEventAggregationPipeline = (eventId, user) => [
     // }
 ]
 
+const getTotalParticipationsPipeline = [
+    {
+        $lookup: {
+            from: "participations",
+            let: {
+                localField1: "$_id"
+            },
+            pipeline: [
+                {
+                    $match: {
+                        $expr: {
+                            $and: [
+                                { $eq: ["$event", "$$localField1"] },
+                                { $eq: ["$success", true] }
+                            ]
+                        }
+                    }
+                }
+            ],
+            as: "totalParticipations"
+        }
+    },
+    {
+        $addFields: {
+            "totalParticipations": {
+                $size: "$totalParticipations"
+            }
+        }
+    },
+]
+
 const uploadEvent = asyncHandler(async (req, res) => {
     const { name, description, domain, location, city, date, duration, registrationfees, lastregistrationdate, maxParticipants, isteamevent, minteamsize, maxteamsize } = req.body
+    console.log(req.body);
 
     if ([name, description, domain, location, city, date].some((field) => (!field || field?.toString().trim() === ""))) {
         throw new ApiError(400, "Required fields are missing")
@@ -188,7 +240,7 @@ const uploadEvent = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Registration fees cannot be negative")
     }
 
-    if (isteamevent && (!minteamsize || !maxteamsize)) {
+    if (isteamevent === "true" && (!minteamsize || !maxteamsize)) {
         throw new ApiError(400, "Team size is required for team events")
     }
 
@@ -253,48 +305,48 @@ const uploadEvent = asyncHandler(async (req, res) => {
 })
 
 // This function will not be used anymore
-const createRegistrationForm = asyncHandler(async (req, res) => {
-    const { eventId } = req.params
-    const userId = req.user?._id
+// const createRegistrationForm = asyncHandler(async (req, res) => {
+//     const { eventId } = req.params
+//     const userId = req.user?._id
 
-    if (!isValidObjectId(eventId)) {
-        throw new ApiError(400, "Invalid event id")
-    }
+//     if (!isValidObjectId(eventId)) {
+//         throw new ApiError(400, "Invalid event id")
+//     }
 
-    const event = await Event.findById(eventId)
+//     const event = await Event.findById(eventId)
 
-    if (!event) {
-        throw new ApiError(400, "Event not found")
-    }
+//     if (!event) {
+//         throw new ApiError(400, "Event not found")
+//     }
 
-    if (event.registrationform) {
-        throw new ApiError(400, "Event already has a registration form")
-    }
+//     if (event.registrationform) {
+//         throw new ApiError(400, "Event already has a registration form")
+//     }
 
-    if (event.owner.toString() !== userId.toString()) {
-        throw new ApiError(400, "Unauthorized to update the event")
-    }
+//     if (event.owner.toString() !== userId.toString()) {
+//         throw new ApiError(400, "Unauthorized to update the event")
+//     }
 
-    const form = await Form.create({ name: `${event.name}'s registration form` })
+//     const form = await Form.create({ name: `${event.name}'s registration form` })
 
-    if (!form) {
-        throw new ApiError(500, "Something went wrong, please try again")
-    }
+//     if (!form) {
+//         throw new ApiError(500, "Something went wrong, please try again")
+//     }
 
-    event.registrationform = form._id
+//     event.registrationform = form._id
 
-    event.save({ validateBeforeSave: false })
+//     event.save({ validateBeforeSave: false })
 
-    res
-        .status(200)
-        .json(
-            new ApiResponse(
-                200,
-                form,
-                "Created registration form successfully"
-            )
-        )
-})
+//     res
+//         .status(200)
+//         .json(
+//             new ApiResponse(
+//                 200,
+//                 form,
+//                 "Created registration form successfully"
+//             )
+//         )
+// })
 
 const updateEventDetails = asyncHandler(async (req, res) => {
     const { eventId } = req.params
@@ -308,45 +360,53 @@ const updateEventDetails = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Dates must be greater than current date")
     }
 
-    try {
-        const event = await Event.findById(eventId)
+    const imageLocalPath = req.file?.path
 
-        if (!event) {
-            throw new ApiError(404, "Event not found")
+    let themeimage;
+
+    if (imageLocalPath) {
+        themeimage = await uploadOnCloudinary(imageLocalPath)
+
+        if (!themeimage?.url) {
+            throw new ApiError(500, "Error uploading theme image")
         }
-
-        if (event.owner.toString() !== req.user?._id.toString()) {
-            throw new ApiError(400, "Unauthorized to update the event")
-        }
-
-        event.name = name.trim() || event.name
-        event.description = description.trim() || event.description
-        event.domain = domain.trim() || event.domain
-        event.location = location.trim() || event.location
-        event.city = city.trim() || event.city
-        event.date = date || event.date
-        event.duration = duration || event.duration
-        event.registrationfees = registrationfees || event.registrationfees
-        event.isteamevent = isteamevent || event.isteamevent
-        event.minteamsize = minteamsize || event.minteamsize
-        event.maxteamsize = maxteamsize || event.maxteamsize
-        event.maxParticipants = maxParticipants || event.maxParticipants
-
-        await event.save({ validateBeforeSave: false })
-
-        res
-            .status(200)
-            .json(
-                new ApiResponse(
-                    200,
-                    event,
-                    "Event details updated successfully"
-                )
-            )
-
-    } catch (error) {
-        throw new ApiError(500, error.message || "Something went wrong while updating event details")
     }
+
+    const event = await Event.findById(eventId)
+
+    if (!event) {
+        throw new ApiError(404, "Event not found")
+    }
+
+    if (event.owner.toString() !== req.user?._id.toString()) {
+        throw new ApiError(400, "Unauthorized to update the event")
+    }
+
+    event.name = name?.trim() || event.name
+    event.description = description?.trim() || event.description
+    event.domain = domain?.trim() || event.domain
+    event.location = location?.trim() || event.location
+    event.city = city?.trim() || event.city
+    event.date = date || event.date
+    event.duration = duration || event.duration
+    event.registrationfees = registrationfees || event.registrationfees
+    event.isteamevent = isteamevent || event.isteamevent
+    event.minteamsize = minteamsize || event.minteamsize
+    event.maxteamsize = maxteamsize || event.maxteamsize
+    event.maxParticipants = maxParticipants || event.maxParticipants
+    event.themeimage = themeimage ? { url: themeimage.url, pid: themeimage.public_id } : event.themeimage
+
+    await event.save({ validateBeforeSave: false })
+
+    res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                event,
+                "Event details updated successfully"
+            )
+        )
 })
 
 const startEventRegistration = asyncHandler(async (req, res) => {
@@ -364,6 +424,10 @@ const startEventRegistration = asyncHandler(async (req, res) => {
 
     if (event.owner.toString() !== req.user?._id.toString()) {
         throw new ApiError(400, "Unauthorized to update the event")
+    }
+
+    if (event.registrationform.length === 0) {
+        throw new ApiError(400, "Registration form does not have any fields, please add fields to the form before starting registration")
     }
 
     event.isRegistrationStarted = true
@@ -570,7 +634,16 @@ const getEvent = asyncHandler(async (req, res) => {
 const fetchFutureEvents = asyncHandler(async (req, res) => {
     const now = Date.now()
 
-    const events = await Event.find({ date: { $gt: now } }).sort({ ["date"]: 1 })
+    // const events = await Event.find({ date: { $gt: now } }).sort({ ["date"]: 1 })
+
+    const events = await Event.aggregate([
+        {
+            $match: {
+                date: { $gt: now }
+            }
+        },
+        ...getTotalParticipationsPipeline
+    ]).sort({ ["date"]: 1 })
 
     if (!events) {
         throw new ApiError(400, "Failed to fetch future events")
@@ -636,7 +709,17 @@ const futureEventsByOrg = asyncHandler(async (req, res) => {
 
     const now = Date.now()
 
-    const events = await Event.find({ owner: userId, date: { $gt: now } }).sort({ ["date"]: 1 })
+    // const events = await Event.find({ owner: userId, date: { $gt: now } }).sort({ ["date"]: 1 })
+
+    const events = await Event.aggregate([
+        {
+            $match: {
+                owner: userId,
+                date: { $gt: now }
+            }
+        },
+        ...getTotalParticipationsPipeline
+    ])
 
     if (!events) {
         throw new ApiError(400, "Failed to fetch organizer's future events")
@@ -711,14 +794,44 @@ const currentStudentParticipationEvents = asyncHandler(async (req, res) => {
         },
         {
             $addFields: {
-                "eventData.themeimage": "$eventData.themeimage.url"
+                "eventData.themeimage": "$eventData.themeimage.url",
+                "eventData.participation._id": "$_id",
+                "eventData.participation.success": "$success",
+                "eventData.participation.order": "$order",
+                "eventData.participation.paymentStatus": "$paymentStatus",
+                "eventData.participation.registrationdetail": "$registrationdetail",
+                "eventData.participation.team": "$team"
             }
         },
         {
             $replaceRoot: {
                 newRoot: "$eventData"
             }
-        }
+        },
+        {
+            $lookup: {
+                from: "teams",
+                localField: "participation.team",
+                foreignField: "_id",
+                as: "participation.team"
+            }
+        },
+        {
+            $addFields: {
+                "participation.team": {
+                    $arrayElemAt: ["$participation.team", 0]
+                }
+            }
+        },
+        {
+            $lookup: {
+                from: "teammemberships",
+                localField: "participation.team._id",
+                foreignField: "team",
+                as: "participation.team.members"
+            }
+        },
+        ...getTotalParticipationsPipeline
     ]);
 
     const [registeredEvents, pendingRegistrationEvents] = await Promise.all([
@@ -896,7 +1009,7 @@ const pastParticipationEvents = asyncHandler(async (req, res) => {
 
 export {
     uploadEvent,
-    createRegistrationForm,
+    // createRegistrationForm,
     updateEventDetails,
     startEventRegistration,
     changeThemeImage,

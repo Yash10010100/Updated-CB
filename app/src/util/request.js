@@ -1,6 +1,3 @@
-import ServerError from "./ServerError"
-import { getDateAndTimeFromMS } from "./time"
-
 const request = async (
     method,
     headers,
@@ -11,7 +8,7 @@ const request = async (
         const res = await fetch(
             url,
             {
-                method:method,
+                method: method,
                 headers: headers || {
                     "Content-Type": "application/json"
                 },
@@ -21,17 +18,14 @@ const request = async (
         )
 
         const resJson = await res.json()
-        
-        if(!res.ok || res.status>=400){
-                throw new Error(resJson.message)
-            
+
+        if (!res.ok || res.status >= 400) {
+            throw new Error(resJson.message)
         }
 
         return resJson
     } catch (error) {
-        
-            throw error
-        
+        throw error
     }
 }
 

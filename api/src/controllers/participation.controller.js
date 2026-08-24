@@ -29,7 +29,7 @@ const createParticipation = asyncHandler(async (req, res) => {
     const event = await Event.findById(eventId)
 
     let team = null
-    if (event.isteamevent) {
+    if (event?.isteamevent) {
         team = await Team.create({
             name: `${user?.username}'s team`
         })
@@ -63,6 +63,48 @@ const createParticipation = asyncHandler(async (req, res) => {
         order: order.id,
         success: false
     })
+
+    const teamData = await Team.aggregate([
+        {
+            $match: {
+                _id: team?._id
+            }
+        },
+        {
+            $lookup: {
+                from: "teammemberships",
+                localField: "_id",
+                foreignField: "team",
+                as: "m"
+            }
+        },
+        {
+            $lookup: {
+                from: "users",
+                localField: "m.member",
+                foreignField: "_id",
+                as: "members",
+                pipeline: [
+                    {
+                        $project: {
+                            _id: 1,
+                            email: 1,
+                            username: 1,
+                            fullname: 1,
+                            role: 1
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            $project: {
+                m: 0
+            }
+        }
+    ])
+
+    participation.team = teamData[0]
 
     res
         .status(200)

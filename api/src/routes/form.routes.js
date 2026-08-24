@@ -4,7 +4,8 @@ import {
     addFormField,
     deleteAField,
     getForm,
-    getFormDataTypes
+    getFormDataTypes,
+    updateFormField
 } from "../controllers/form.controller.js";
 
 const router = Router()
@@ -17,6 +18,8 @@ router.route("/:eventId")
     .post(isUserVerified, isOrganizer, addFormField)
     .get(getForm)
 
-router.route("/:eventId/:name").delete(isUserVerified, isOrganizer, deleteAField)
+router.route("/:eventId/:formfieldId")
+    .put(isUserVerified, isOrganizer, updateFormField)
+    .delete(isUserVerified, isOrganizer, deleteAField)
 
 export default router

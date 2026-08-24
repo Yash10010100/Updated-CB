@@ -10,6 +10,7 @@ import {
     emailVerificationMailgenContent,
     forgotPasswordMailgenContent
 } from "../services/mail.service.js";
+import { USER_ROLES_ENUM } from "../constants.js";
 
 const generateAccessAndRefreshToken = async (userId) => {
     const user = await User.findById(userId)
@@ -28,15 +29,15 @@ const generateAccessAndRefreshToken = async (userId) => {
 }
 
 const registerUser = asyncHandler(async (req, res) => {
-    const { usertype, fullname, email, username, password } = req.body
+    const { role, fullname, email, username, password } = req.body
 
     if (
-        [usertype, fullname, email, username, password].some((field) => (field?.trim() === ""))
+        [role, fullname, email, username, password].some((field) => (field?.trim() === ""))
     ) {
         throw new ApiError(400, "All fields are required")
     }
 
-    if (usertype !== "student" && usertype !== "organizer") {
+    if (role !== USER_ROLES_ENUM.STUDENT && role !== USER_ROLES_ENUM.ORGANIZER) {
         throw new ApiError(400, "Invalid user type")
     }
 
@@ -67,7 +68,7 @@ const registerUser = asyncHandler(async (req, res) => {
 
     try {
         const user = await User.create({
-            usertype,
+            role,
             fullname,
             avatar: {
                 url: avatar?.url,

@@ -5,7 +5,6 @@ import { uploadOnCloudinary, deleteFromCloudinary } from "../utils/cloudinary.js
 import { FORM_FIELD_DATATYPES } from "../constants.js";
 import { Registrationdetail } from "../models/registrationdetail.model.js";
 import { User } from "../models/user.model.js";
-import { Form } from "../models/form.model.js";
 import { Participation } from "../models/participation.model.js";
 import { Event } from "../models/event.model.js";
 import { isValidObjectId, Schema, Types } from "mongoose";

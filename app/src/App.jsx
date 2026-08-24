@@ -1,55 +1,48 @@
-import { Outlet, useNavigate } from 'react-router-dom'
-import { useDispatch, useSelector } from 'react-redux'
-import './App.css'
-import { FullPage, PageLoader } from './components'
-import { useEffect, useState } from 'react'
-import { getCurrentUser, refreshAccessTokens } from './features/auth'
-import { login as storeLogin } from './redux/authSlice'
-import ServerError from './util/ServerError'
+import { Outlet, Navigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { getCurrentUser, refreshAccessTokens } from './features/auth';
+import { useDispatch, useSelector } from 'react-redux';
+import { login } from './store/authSlice';
+import PageLoader from './components/ui/PageLoader';
 
 function App() {
-
-  const navigate = useNavigate()
+  // const navigate = useNavigate()
   const dispatch = useDispatch()
   const [loading, setLoading] = useState(true)
 
-  const status = useSelector(state => state.auth.status)
+  const status = useSelector(state => state.auth.isAuthenticated)
 
   useEffect(() => {
     if (!status) {
       getCurrentUser()
         .then((res) => {
-          dispatch(storeLogin({ user: res.data }))
-          setLoading(false)
+          dispatch(login({ user: res.data, role: res.data.role.toLowerCase() }))
+          setTimeout(() => {
+            setLoading(false)
+          }, 500)
         })
         .catch((err) => {
           refreshAccessTokens()
             .then((res) => {
-              dispatch(storeLogin({ user: res.data.user }))
-              setLoading(false)
+              dispatch(login({ user: res.data.user, role: res.data.user.role.toLowerCase() }))
+              setTimeout(() => {
+                setLoading(false)
+              }, 500)
             })
             .catch((err) => {
-              if (err instanceof ServerError) {
-                navigate("/server-error")
-              }
-              else {
+              setTimeout(() => {
                 setLoading(false)
-                navigate("/")
-              }
+              }, 500)
             })
         })
     }
   }, [status])
 
   return loading ? (
-    <FullPage>
-      <PageLoader />
-    </FullPage>) : (
-    <FullPage>
-      <Outlet />
-      {/*todo : footer */}
-    </FullPage>
-  )
+    <PageLoader />
+  ) : (
+    <Outlet />
+  );
 }
 
-export default App
+export default App;

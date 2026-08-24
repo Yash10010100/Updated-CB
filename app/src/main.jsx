@@ -1,161 +1,55 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Provider } from 'react-redux'
+import { store } from './store/store'
 import './index.css'
 import App from './App.jsx'
-import { createBrowserRouter, RouterProvider } from 'react-router-dom'
-import { Provider } from 'react-redux'
-import store from './redux/store.js'
+import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom';
+import AuthContainer from './components/AuthContainer';
 
 import {
-  AuthContainer,
-} from './components'
-
-import {
-  Dashboard,
-  Events,
-  History,
-  Home,
-  Login,
-  Participants,
-  Preferences,
-  Signup,
-  EventPage,
+  EventDetails,
+  EventRegistration,
+  ExploreEvents,
+  FormBuilder,
+  LandingPage,
+  LoginPage,
+  ManageParticipants,
+  NotFound,
+  OrganizerDashboard,
+  RegisterPage,
+  StudentDashboard,
   UpdateEvent,
-  CreateFormPage,
-  RegisterEventPage,
-  ServerErrPage,
+  UploadEvent
 } from './pages'
+
 
 const router = createBrowserRouter([
   {
     path: "/",
     element: <App />,
     children: [
-      {
-        path: "",
-        element: (
-          // <AuthContainer authentication={false}>
-            <Home />
-          // </AuthContainer>
-        )
-      },
-      {
-        path: "auth",
-        children: [
-          {
-            path: "",
-            element: (
-              <AuthContainer authentication={false}>
-                <Signup />
-              </AuthContainer>
-            )
-          },
-          {
-            path: "login",
-            element: (
-              <AuthContainer authentication={false}>
-                <Login />
-              </AuthContainer>
-            )
-          }
-        ]
-      },
-      {
-        path: "user",
-        children: [
-          {
-            path: "",
-            element: (
-              <AuthContainer authentication>
-                <Dashboard />
-              </AuthContainer>
-            )
-          },
-          {
-            path: "preferences",
-            element: (
-              <AuthContainer authentication usertype='student'>
-                <Preferences />
-              </AuthContainer>
-            )
-          },
-          {
-            path: "participants",
-            element: (
-              <AuthContainer authentication usertype='organizer'>
-                <Participants />
-              </AuthContainer>
-            )
-          },
-          {
-            path: "history",
-            element: (
-              <AuthContainer authentication>
-                <History />
-              </AuthContainer>
-            )
-          },
-        ],
-      },
-      {
-        path: "events",
-        children: [
-          {
-            path: "",
-            element: (
-              <AuthContainer authentication>
-                <Events />
-              </AuthContainer>
-            )
-          },
-          {
-            path: ":eventId",
-            element: (
-              <AuthContainer authentication>
-                <EventPage />
-              </AuthContainer>
-            )
-          },
-          {
-            path: ":eventId/update",
-            element: (
-              <AuthContainer authentication>
-                <UpdateEvent />
-              </AuthContainer>
-            )
-          },
-          {
-            path: ":eventId/registration-form",
-            element: (
-              <AuthContainer authentication>
-                <CreateFormPage/>
-              </AuthContainer>
-            )
-          },
-          {
-            path: ":eventId/register",
-            element: (
-              <AuthContainer authentication>
-                <RegisterEventPage/>
-              </AuthContainer>
-            )
-          }
-        ],
-      },
-      {
-        path: "server-error",
-        element: (
-          <ServerErrPage />
-        )
-      }
+      { path: "/", element: <LandingPage /> },
+      { path: "/login", element: <AuthContainer authentication={false}><LoginPage /></AuthContainer> },
+      { path: "/register", element: <AuthContainer authentication={false}><RegisterPage /></AuthContainer> },
+      { path: "/dashboard", element: <AuthContainer authentication={true} role="student"><StudentDashboard /></AuthContainer> },
+      { path: "/organizer", element: <AuthContainer authentication={true} role="organizer"><OrganizerDashboard /></AuthContainer> },
+      { path: "/organizer/upload", element: <AuthContainer authentication={true} role="organizer"><UploadEvent /></AuthContainer> },
+      { path: "/organizer/participants", element: <AuthContainer authentication={true} role="organizer"><ManageParticipants /></AuthContainer> },
+      { path: "/organizer/form-builder/:eventId", element: <AuthContainer authentication={true} role="organizer"><FormBuilder /></AuthContainer> },
+      { path: "/explore", element: <ExploreEvents /> },
+      { path: "/events/:id", element: <EventDetails /> },
+      { path: "/events/:id/edit", element: <AuthContainer authentication={true} role="organizer"><UpdateEvent /></AuthContainer> },
+      { path: "/events/:id/register", element: <AuthContainer authentication={true} role="student"><EventRegistration /></AuthContainer> },
+      { path: "*", element: <NotFound /> }
     ]
   }
-])
+]);
 
 createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <Provider store={store}>
-      <RouterProvider router={router} />
-    </Provider>
-  </StrictMode>,
+  // <StrictMode>
+  <Provider store={store}>
+    <RouterProvider router={router} />
+  </Provider>
+  // </StrictMode>
 )

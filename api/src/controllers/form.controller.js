@@ -4,8 +4,6 @@ import { ApiError } from "../utils/ApiError.js";
 import { FORM_FIELD_DATATYPES, FORM_FIELD_DATATYPES_OBJECT } from "../constants.js";
 import { isValidObjectId, Schema } from "mongoose";
 import { Event } from "../models/event.model.js";
-import { Form } from "../models/form.model.js";
-import { Formfield } from "../models/formfield.model.js"
 
 const addFormField = asyncHandler(async (req, res) => {
     const { eventId } = req.params
@@ -84,19 +82,84 @@ const addFormField = asyncHandler(async (req, res) => {
 
     await event.save({ validateBeforeSave: false })
 
+    const updatedEvent = await Event.findById(eventId).select("registrationform")
+
     res
         .status(200)
         .json(
             new ApiResponse(
                 200,
-                null,
+                updatedEvent.registrationform[updatedEvent.registrationform.length - 1],
                 "Form field added"
             )
         )
 })
 
+const updateFormField = asyncHandler(async (req, res) => {
+    const { eventId, formfieldId } = req.params
+    const { name, tooltip, datatype, required, options } = req.body
+
+    if (!isValidObjectId(eventId)) {
+        throw new ApiError(400, "Invalid event Id")
+    }
+
+    if (!isValidObjectId(formfieldId)) {
+        throw new ApiError(400, "Invalid form field Id")
+    }
+
+    const currentType = FORM_FIELD_DATATYPES_OBJECT[datatype]
+
+    if (!currentType) {
+        throw new ApiError(400, "Datatype must be one of the form-field-datatypes")
+    }
+
+    if (currentType.isEnum && (!options || !options.length)) {
+        throw new ApiError(400, "Options are required for 'Options' datatypes")
+    }
+
+    const event = await Event.findById(eventId)
+    
+    if (!event) {
+        throw new ApiError(404, "Event not found")
+    }
+
+    if (event.isRegistrationStarted) {
+        throw new ApiError(400, "Cannot modify the form as registration has already started")
+    }
+
+    const field = event.registrationform.find(f => f._id.toString() === formfieldId)
+
+    if (!field) {
+        throw new ApiError(404, "Form field not found")
+    }
+
+    if (name) {
+        if (event.registrationform.some(field => field.name === name && field._id.toString() !== formfieldId)) {
+            throw new ApiError(400, "Field name already exists")
+        }
+        field.name = name
+    }
+
+    field.tooltip = tooltip ?? field.tooltip
+    field.datatype = datatype ?? field.datatype
+    field.required = required ?? field.required
+    field.options = options ?? field.options
+
+    await event.save({ validateBeforeSave: false })
+
+    res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                field,
+                "Form field updated"
+            )
+        )
+})
+
 const deleteAField = asyncHandler(async (req, res) => {
-    const { eventId, name } = req.params
+    const { eventId, formfieldId } = req.params
 
     if (!isValidObjectId(eventId)) {
         throw new ApiError(400, "Invalid event Id")
@@ -146,7 +209,7 @@ const deleteAField = asyncHandler(async (req, res) => {
 
     // await Formfield.deleteOne(formfield._id)
 
-    const i = event.registrationform.findIndex((field) => field.name === name)
+    const i = event.registrationform.findIndex((field) => field._id.toString() === formfieldId)
 
     if (i === -1) {
         throw new ApiError(404, "Form-field not found in registration form")
@@ -227,6 +290,7 @@ const getFormDataTypes = asyncHandler(async (req, res) => {
 
 export {
     addFormField,
+    updateFormField,
     deleteAField,
     getForm,
     getFormDataTypes,
